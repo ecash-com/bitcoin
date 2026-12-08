@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <optional>
 #include <vector>
 
 namespace Consensus {
@@ -92,6 +93,9 @@ struct Params {
     int EcashHeight{0};
     /** Compact target the block at EcashHeight must carry. */
     uint32_t EcashForkBits{0};
+    /** First candidate block subject to per-block ASERT, if scheduled. */
+    std::optional<int> ecash_asert_height;
+    bool EcashAsertActive(int64_t height) const { return ecash_asert_height && height >= *ecash_asert_height; }
     /**
      * Hashes of blocks that
      * - are known to be consensus valid, and
@@ -132,7 +136,7 @@ struct Params {
         return std::chrono::seconds{nPowTargetSpacing};
     }
     int64_t DifficultyAdjustmentInterval() const { return nPowTargetTimespan / nPowTargetSpacing; }
-    /** The eCash fork changes retargeting to once every 288 blocks. */
+    /** Legacy retarget period, also used for timestamp rules after ASERT activation. */
     int64_t DifficultyAdjustmentInterval(int height) const
     {
         return EcashHeight > 0 && height >= EcashHeight ? 288 : DifficultyAdjustmentInterval();

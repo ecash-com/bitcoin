@@ -112,8 +112,10 @@ static UniValue GetNetworkHashPS(int lookup, int height, const CChain& active_ch
         return 0;
 
     // If lookup is -1, then use blocks since last difficulty change.
-    if (lookup == -1)
-        lookup = pb->nHeight % Params().GetConsensus().DifficultyAdjustmentInterval(pb->nHeight) + 1;
+    if (lookup == -1) {
+        const auto& consensus = Params().GetConsensus();
+        lookup = consensus.EcashAsertActive(pb->nHeight) ? 1 : pb->nHeight % consensus.DifficultyAdjustmentInterval(pb->nHeight) + 1;
+    }
 
     // If lookup is larger than chain, then set it to chain length.
     if (lookup > pb->nHeight)
