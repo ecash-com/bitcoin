@@ -14,6 +14,7 @@
 #include <util/bitdeque.h>
 #include <util/hasher.h>
 
+#include <array>
 #include <deque>
 #include <stdexcept>
 #include <vector>
@@ -207,6 +208,9 @@ private:
      */
     bool ValidateAndStoreHeadersCommitments(std::span<const CBlockHeader> headers);
 
+    /** Verify the candidate and retain only the timestamps and anchor needed by future checkpoints. */
+    bool CheckAndRecordDifficulty(int64_t height, uint32_t previous_bits, const CBlockHeader& header);
+
     /** In PRESYNC, process and update state for a single header */
     bool ValidateAndProcessSingleHeader(const CBlockHeader& current);
 
@@ -229,6 +233,10 @@ private:
 
     /** Store the last block in our block index that the peer's chain builds from */
     const CBlockIndex& m_chain_start;
+
+    // At each 72-block boundary, both endpoints of the past 2016 spacings must still be available.
+    std::array<uint32_t, Consensus::Params::ROLLING_LOOKBACK / Consensus::Params::ROLLING_INTERVAL + 1> m_checkpoint_times{};
+    uint32_t m_epoch_anchor_bits{0};
 
     /** Minimum work that we're looking for on this chain. */
     const arith_uint256 m_minimum_required_work;

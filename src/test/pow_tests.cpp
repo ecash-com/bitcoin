@@ -5,14 +5,99 @@
 #include <chain.h>
 #include <chainparams.h>
 #include <pow.h>
+#include <test/data/ecx_rolling.json.h>
 #include <test/util/random.h>
 #include <test/util/common.h>
 #include <test/util/setup_common.h>
+#include <univalue.h>
 #include <util/chaintype.h>
+
+#include <vector>
 
 #include <boost/test/unit_test.hpp>
 
 BOOST_FIXTURE_TEST_SUITE(pow_tests, BasicTestingSetup)
+
+// Every consuming implementation uses these same compact targets.
+BOOST_AUTO_TEST_CASE(ecx_rolling_consensus_vectors)
+{
+    UniValue vectors;
+    BOOST_REQUIRE(vectors.read(json_tests::ecx_rolling));
+    const int activation = vectors["activation_height"].getInt<int>();
+    const auto chain = CreateChainParams(*m_node.args, ChainType::MAIN);
+    const auto& params = chain->GetConsensus();
+    BOOST_REQUIRE_EQUAL(activation, 987840);
+    BOOST_REQUIRE(params.ecash_rolling_height);
+    BOOST_CHECK_EQUAL(*params.ecash_rolling_height, activation);
+    for (const auto network : {ChainType::REGTEST, ChainType::SIGNET, ChainType::TESTNET, ChainType::TESTNET4}) {
+        BOOST_CHECK(!CreateChainParams(*m_node.args, network)->GetConsensus().ecash_rolling_height);
+    }
+    BOOST_CHECK_EQUAL(params.DifficultyAdjustmentInterval(activation - 1), 288);
+    BOOST_CHECK_EQUAL(params.DifficultyAdjustmentInterval(activation), 72);
+
+    auto bits = [](const UniValue& value) -> uint32_t { return std::stoul(value.get_str(), nullptr, 16); };
+    auto check = [&](int progress, uint32_t anchor, int64_t elapsed, uint32_t expected) {
+        BOOST_CHECK_EQUAL(CalculateCheckpointTarget(anchor, elapsed, progress, params), expected);
+        BOOST_CHECK(!PermittedDifficultyTransition(params, activation + progress, anchor, expected));
+    };
+    for (const auto& test : vectors["cases"].getValues()) {
+        BOOST_TEST_CONTEXT(test["name"].get_str()) {
+            check(test["progress_blocks"].getInt<int>(), bits(test["anchor_bits"]), test["elapsed_seconds"].getInt<int64_t>(), bits(test["expected_bits"]));
+        }
+    }
+    for (const auto& trace : vectors["trajectories"].getValues()) {
+        const uint32_t anchor = bits(trace["anchor_bits"]);
+        for (size_t i = 0; i < trace["expected_bits"].size(); ++i) {
+            BOOST_TEST_CONTEXT(trace["name"].get_str() << " step " << i + 1) {
+                check((i + 1) * 72, anchor, trace["elapsed_seconds"][i].getInt<int64_t>(), bits(trace["expected_bits"][i]));
+            }
+        }
+    }
+    BOOST_CHECK(!PermittedDifficultyTransition(params, activation, 0x01010000, 0));
+}
+
+// Replay three independent header histories. They share timestamps but carry different
+// intermediate targets. Full-epoch endpoints also have an independent, direct integer check.
+BOOST_AUTO_TEST_CASE(ecx_mainnet_shared_checkpoints)
+{
+    const auto chain = CreateChainParams(*m_node.args, ChainType::MAIN);
+    const auto& params = chain->GetConsensus();
+    constexpr int activation{987840};
+    constexpr int first{activation - 2017};
+    constexpr int last{activation + 2 * 2016 + 72};
+    std::vector<uint32_t> reference(last - activation + 1);
+    for (int cadence : {72, 288, 2016}) {
+        std::vector<CBlockIndex> history(last - first + 1);
+        for (int h = first; h <= last; ++h) {
+            auto& block = history[h - first];
+            block.nHeight = h;
+            block.pprev = h == first ? nullptr : &history[h - first - 1];
+            block.nTime = h == first ? 1700000000 : block.pprev->nTime + (h < activation ? 400 : (h / 72) % 5 * 200 + 250);
+            if (h < activation) {
+                block.nBits = h == activation - 2016 ? 0x1901a6e1 : 0x19010800;
+            } else if (h % cadence != 0) {
+                block.nBits = block.pprev->nBits;
+                if (cadence == 72 && h % 72 == 1) BOOST_CHECK_EQUAL(GetNextWorkRequired(block.pprev, nullptr, params), block.nBits);
+            } else {
+                block.nBits = GetNextWorkRequired(block.pprev, nullptr, params);
+                if (cadence == 72) reference[h - activation] = block.nBits;
+                else BOOST_CHECK_EQUAL(block.nBits, reference[h - activation]);
+                if (h % 2016 == 0) {
+                    const auto elapsed = block.pprev->GetBlockTime() - history[h - 2017 - first].GetBlockTime();
+                    arith_uint256 direct;
+                    direct.SetCompact(history[h - 2016 - first].nBits);
+                    direct *= elapsed;
+                    direct /= 2016 * 600;
+                    BOOST_CHECK_EQUAL(block.nBits, direct.GetCompact());
+                    BOOST_CHECK_NE(block.nBits, block.pprev->nBits);
+                }
+            }
+        }
+        auto required = [&](int h) { return GetNextWorkRequired(&history[h - 1 - first], nullptr, params); };
+        BOOST_CHECK_EQUAL(required(activation - 72), 0x19010800U);
+        BOOST_CHECK_EQUAL(required(activation - 1), 0x19010800U);
+    }
+}
 
 /* Test calculation of next difficulty target with no constraints applying */
 BOOST_AUTO_TEST_CASE(get_next_work)

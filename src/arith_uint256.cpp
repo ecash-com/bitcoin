@@ -171,6 +171,10 @@ unsigned int base_uint<BITS>::bits() const
 // Explicit instantiations for base_uint<256>
 template class base_uint<256>;
 
+// Exact scaled 28th-power comparisons in the rolling retarget.
+template base_uint<2048>& base_uint<2048>::operator*=(uint32_t);
+template int base_uint<2048>::CompareTo(const base_uint<2048>&) const;
+
 // This implementation directly uses shifts instead of going
 // through an intermediate MPI representation.
 arith_uint256& arith_uint256::SetCompact(uint32_t nCompact, bool* pfNegative, bool* pfOverflow)

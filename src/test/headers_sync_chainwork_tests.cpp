@@ -14,6 +14,7 @@
 #include <validation.h>
 
 #include <cstddef>
+#include <deque>
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
@@ -141,6 +142,59 @@ std::vector<CBlockHeader> HeadersGeneratorSetup::GenerateHeaders(
 // 3. Repeat the second set of headers in both phases to demonstrate behavior
 //    when the chain a peer provides has too little work.
 BOOST_FIXTURE_TEST_SUITE(headers_sync_chainwork_tests, HeadersGeneratorSetup)
+
+// Both download phases must derive exact checkpoint targets from their own branch,
+// including when a download begins halfway through an epoch.
+BOOST_AUTO_TEST_CASE(ecx_checkpoint_presync_and_redownload)
+{
+    auto consensus = Params().GetConsensus();
+    consensus.ecash_rolling_height = 4032;
+    constexpr int last = 8136;
+    std::vector<CBlockHeader> headers(last + 1);
+    std::deque<CBlockIndex> index;
+    std::vector<uint256> hashes(last + 1);
+    headers[0] = genesis;
+    for (int h = 0; h <= last; ++h) {
+        auto& header = headers[h];
+        if (h > 0) {
+            header.hashPrevBlock = hashes[h - 1];
+            header.nTime = headers[h - 1].nTime + 180 + (h / 72 % 5) * 70;
+            header.nBits = h < *consensus.ecash_rolling_height ? genesis.nBits : GetNextWorkRequired(&index[h - 1], &header, consensus);
+            while (!CheckProofOfWork(header.GetHash(), header.nBits, consensus)) ++header.nNonce;
+        }
+        hashes[h] = header.GetHash();
+        auto& entry = index.emplace_back(header);
+        entry.phashBlock = &hashes[h];
+        entry.nHeight = h;
+        entry.pprev = h == 0 ? nullptr : &index[h - 1];
+        entry.BuildSkip();
+        entry.nChainWork = GetBlockProof(header) + (h == 0 ? arith_uint256{} : index[h - 1].nChainWork);
+    }
+    for (int start : {385, 4207}) {
+        auto download = [&] { return HeadersSyncState{0, consensus, {600, 1000}, index[start], index[last].nChainWork}; };
+        const auto stream = std::span{headers}.subspan(start + 1);
+        const auto prefix = stream.first(6048 - start - 1);
+        BOOST_REQUIRE_NE(headers[6047].nBits, headers[6048].nBits);
+        for (uint32_t bits : {headers[6047].nBits, headers[6048].nBits ^ 1U, 0U}) {
+            auto invalid = headers[6048];
+            invalid.nBits = bits;
+            auto presync = download();
+            BOOST_REQUIRE(presync.ProcessNextHeaders(prefix, true).success);
+            BOOST_CHECK(!presync.ProcessNextHeaders({&invalid, 1}, true).success);
+            auto replay = download();
+            BOOST_REQUIRE(replay.ProcessNextHeaders(stream, true).success);
+            BOOST_REQUIRE(replay.GetState() == State::REDOWNLOAD);
+            BOOST_REQUIRE(replay.ProcessNextHeaders(prefix, true).success);
+            BOOST_CHECK(!replay.ProcessNextHeaders({&invalid, 1}, true).success);
+        }
+        auto honest = download();
+        BOOST_REQUIRE(honest.ProcessNextHeaders(stream, true).success);
+        auto result = honest.ProcessNextHeaders(stream, true);
+        BOOST_CHECK(result.success);
+        BOOST_CHECK_EQUAL(result.pow_validated_headers.size(), stream.size());
+        BOOST_CHECK(honest.GetState() == State::FINAL);
+    }
+}
 
 BOOST_AUTO_TEST_CASE(sneaky_redownload)
 {

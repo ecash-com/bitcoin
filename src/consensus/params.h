@@ -11,6 +11,7 @@
 
 #include <array>
 #include <chrono>
+#include <optional>
 #include <cstdint>
 #include <limits>
 #include <map>
@@ -132,9 +133,22 @@ struct Params {
         return std::chrono::seconds{nPowTargetSpacing};
     }
     int64_t DifficultyAdjustmentInterval() const { return nPowTargetTimespan / nPowTargetSpacing; }
-    /** The eCash fork changes retargeting to once every 288 blocks. */
-    int64_t DifficultyAdjustmentInterval(int height) const
+    // Height of the first candidate evaluated by the rolling rule, when scheduled.
+    std::optional<int> ecash_rolling_height{};
+    static constexpr int ROLLING_INTERVAL{72};
+    static constexpr int ROLLING_LOOKBACK{2016};
+
+    // A boundary closes the preceding epoch before its target becomes the next anchor.
+    static constexpr int RollingProgress(int64_t height) { return (height - 1) % ROLLING_LOOKBACK + 1; }
+
+    bool EcashRollingActive(int64_t height) const
     {
+        return ecash_rolling_height && height >= *ecash_rolling_height;
+    }
+
+    int64_t DifficultyAdjustmentInterval(int64_t height) const
+    {
+        if (EcashRollingActive(height)) return ROLLING_INTERVAL;
         return EcashHeight > 0 && height >= EcashHeight ? 288 : DifficultyAdjustmentInterval();
     }
     /** The best chain should have at least this much work */

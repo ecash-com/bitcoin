@@ -172,12 +172,38 @@ bool HeadersSyncState::ValidateAndStoreHeadersCommitments(std::span<const CBlock
 
     if (m_current_chain_work >= m_minimum_required_work) {
         m_redownloaded_headers.clear();
+        m_checkpoint_times.fill(0);
+        m_epoch_anchor_bits = 0;
         m_redownload_buffer_last_height = m_chain_start.nHeight;
         m_redownload_buffer_first_prev_hash = m_chain_start.GetBlockHash();
         m_redownload_buffer_last_hash = m_chain_start.GetBlockHash();
         m_redownload_chain_work = m_chain_start.nChainWork;
         m_download_state = State::REDOWNLOAD;
         LogDebug(BCLog::NET, "Initial headers sync transition with peer=%d: reached sufficient work at height=%i, redownloading from height=%i\n", m_id, m_current_height, m_redownload_buffer_last_height);
+    }
+    return true;
+}
+
+bool HeadersSyncState::CheckAndRecordDifficulty(int64_t height, uint32_t previous_bits, const CBlockHeader& header)
+{
+    constexpr int interval = Consensus::Params::ROLLING_INTERVAL;
+    constexpr int window = Consensus::Params::ROLLING_LOOKBACK;
+    if (m_consensus_params.EcashRollingActive(height) && height % interval == 0) {
+        const auto time_at = [&](int64_t h) -> int64_t {
+            if (h <= m_chain_start.nHeight) return m_chain_start.GetAncestor(h)->GetBlockTime();
+            return m_checkpoint_times[(h / interval) % m_checkpoint_times.size()];
+        };
+        const int progress = Consensus::Params::RollingProgress(height);
+        const auto anchor = height - progress;
+        const auto anchor_bits = anchor <= m_chain_start.nHeight ? m_chain_start.GetAncestor(anchor)->nBits : m_epoch_anchor_bits;
+        const auto elapsed = time_at(height - 1) - time_at(height - 1 - window);
+        if (header.nBits == 0 || header.nBits != CalculateCheckpointTarget(anchor_bits, elapsed, progress, m_consensus_params)) return false;
+    } else if (!PermittedDifficultyTransition(m_consensus_params, height, previous_bits, header.nBits)) {
+        return false;
+    }
+    if (m_consensus_params.ecash_rolling_height) {
+        if (height % interval == interval - 1) m_checkpoint_times[(height / interval) % m_checkpoint_times.size()] = header.nTime;
+        if (height % window == 0) m_epoch_anchor_bits = header.nBits;
     }
     return true;
 }
@@ -194,8 +220,7 @@ bool HeadersSyncState::ValidateAndProcessSingleHeader(const CBlockHeader& curren
     // work chain if they compress the work into as few blocks as possible,
     // so don't let anyone give a chain that would violate the difficulty
     // adjustment maximum.
-    if (!PermittedDifficultyTransition(m_consensus_params, next_height,
-                m_last_header_received.nBits, current.nBits)) {
+    if (!CheckAndRecordDifficulty(next_height, m_last_header_received.nBits, current)) {
         LogDebug(BCLog::NET, "Initial headers sync aborted with peer=%d: invalid difficulty transition at height=%i (presync phase)\n", m_id, next_height);
         return false;
     }
@@ -242,8 +267,7 @@ bool HeadersSyncState::ValidateAndStoreRedownloadedHeader(const CBlockHeader& he
         previous_nBits = m_chain_start.nBits;
     }
 
-    if (!PermittedDifficultyTransition(m_consensus_params, next_height,
-                previous_nBits, header.nBits)) {
+    if (!CheckAndRecordDifficulty(next_height, previous_nBits, header)) {
         LogDebug(BCLog::NET, "Initial headers sync aborted with peer=%d: invalid difficulty transition at height=%i (redownload phase)\n", m_id, next_height);
         return false;
     }

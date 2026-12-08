@@ -9,6 +9,7 @@
 #include <consensus/params.h>
 
 #include <cstdint>
+#include <optional>
 
 class CBlockHeader;
 class CBlockIndex;
@@ -29,6 +30,9 @@ std::optional<arith_uint256> DeriveTarget(unsigned int nBits, uint256 pow_limit)
 unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHeader *pblock, const Consensus::Params&);
 unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nFirstBlockTime, const Consensus::Params&);
 
+/** Evaluate the anchored ECX target for a scheduled checkpoint within a 2016-block epoch. */
+uint32_t CalculateCheckpointTarget(uint32_t anchor_bits, int64_t elapsed, int progress, const Consensus::Params&);
+
 /** Check whether a block hash satisfies the proof-of-work requirement specified by nBits */
 bool CheckProofOfWork(uint256 hash, unsigned int nBits, const Consensus::Params&);
 bool CheckProofOfWorkImpl(uint256 hash, unsigned int nBits, const Consensus::Params&);
@@ -38,11 +42,12 @@ bool CheckProofOfWorkImpl(uint256 hash, unsigned int nBits, const Consensus::Par
  * given height is not possible, given the proof-of-work on the prior block as
  * specified by old_nbits.
  *
- * This function only checks that the new value is within the allowed retarget
+ * ECX rolling checkpoints always return false here and require CalculateCheckpointTarget.
+ * Outside the active ECX rule, this function only checks that the new value is within the allowed retarget
  * bounds at a difficulty adjustment interval, and otherwise requires the
  * values to be the same.
  *
- * Always returns true on networks where min difficulty blocks are allowed,
+ * Outside the active ECX rule, returns true on networks where min difficulty blocks are allowed,
  * such as regtest/testnet.
  */
 bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t height, uint32_t old_nbits, uint32_t new_nbits);
