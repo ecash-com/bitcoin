@@ -33,7 +33,11 @@ BOOST_AUTO_TEST_CASE(ecx_rolling_consensus_vectors)
         BOOST_CHECK(!CreateChainParams(*m_node.args, network)->GetConsensus().ecash_rolling_height);
     }
     BOOST_CHECK_EQUAL(params.DifficultyAdjustmentInterval(activation - 1), 288);
-    BOOST_CHECK_EQUAL(params.DifficultyAdjustmentInterval(activation), 72);
+    BOOST_CHECK_EQUAL(params.DifficultyAdjustmentInterval(activation), 1);
+    BOOST_CHECK_EQUAL(params.TimewarpInterval(activation), 72);
+    for (const int p : {1, 36, 71, 72, 73, 288, 2016}) {
+        BOOST_CHECK_EQUAL(Consensus::Params::RollingWindow(p), std::max(72, p));
+    }
 
     auto bits = [](const UniValue& value) -> uint32_t { return std::stoul(value.get_str(), nullptr, 16); };
     auto check = [&](int progress, uint32_t anchor, int64_t elapsed, uint32_t expected) {
@@ -56,7 +60,7 @@ BOOST_AUTO_TEST_CASE(ecx_rolling_consensus_vectors)
     BOOST_CHECK(!PermittedDifficultyTransition(params, activation, 0x01010000, 0));
 }
 
-// Replay three independent header histories. They share timestamps but carry different
+// Replay four independent header histories. They share timestamps but carry different
 // intermediate targets. Full-epoch endpoints also have an independent, direct integer check.
 BOOST_AUTO_TEST_CASE(ecx_mainnet_shared_checkpoints)
 {
@@ -66,7 +70,7 @@ BOOST_AUTO_TEST_CASE(ecx_mainnet_shared_checkpoints)
     constexpr int first{activation - 2017};
     constexpr int last{activation + 2 * 2016 + 72};
     std::vector<uint32_t> reference(last - activation + 1);
-    for (int cadence : {72, 288, 2016}) {
+    for (int cadence : {1, 72, 288, 2016}) {
         std::vector<CBlockIndex> history(last - first + 1);
         for (int h = first; h <= last; ++h) {
             auto& block = history[h - first];
@@ -77,10 +81,13 @@ BOOST_AUTO_TEST_CASE(ecx_mainnet_shared_checkpoints)
                 block.nBits = h == activation - 2016 ? 0x1901a6e1 : 0x19010800;
             } else if (h % cadence != 0) {
                 block.nBits = block.pprev->nBits;
-                if (cadence == 72 && h % 72 == 1) BOOST_CHECK_EQUAL(GetNextWorkRequired(block.pprev, nullptr, params), block.nBits);
             } else {
                 block.nBits = GetNextWorkRequired(block.pprev, nullptr, params);
-                if (cadence == 72) reference[h - activation] = block.nBits;
+                const int progress = (h - 1) % 2016 + 1;
+                const int window = std::max(72, progress);
+                const auto span = block.pprev->GetBlockTime() - history[h - window - 1 - first].GetBlockTime();
+                BOOST_CHECK_EQUAL(block.nBits, CalculateCheckpointTarget(history[h - progress - first].nBits, span, progress, params));
+                if (cadence == 1) reference[h - activation] = block.nBits;
                 else BOOST_CHECK_EQUAL(block.nBits, reference[h - activation]);
                 if (h % 2016 == 0) {
                     const auto elapsed = block.pprev->GetBlockTime() - history[h - 2017 - first].GetBlockTime();

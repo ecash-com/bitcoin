@@ -170,13 +170,16 @@ BOOST_AUTO_TEST_CASE(ecx_checkpoint_presync_and_redownload)
         entry.BuildSkip();
         entry.nChainWork = GetBlockProof(header) + (h == 0 ? arith_uint256{} : index[h - 1].nChainWork);
     }
-    for (int start : {385, 4207}) {
+    // Start before activation, on either side of the anchor, and within short and long windows.
+    for (int start : {385, 4031, 4032, 4070, 4207}) {
         auto download = [&] { return HeadersSyncState{0, consensus, {600, 1000}, index[start], index[last].nChainWork}; };
         const auto stream = std::span{headers}.subspan(start + 1);
-        const auto prefix = stream.first(6048 - start - 1);
-        BOOST_REQUIRE_NE(headers[6047].nBits, headers[6048].nBits);
-        for (uint32_t bits : {headers[6047].nBits, headers[6048].nBits ^ 1U, 0U}) {
-            auto invalid = headers[6048];
+        // An ordinary non-72 boundary exercises history lookup and single-header rejection.
+        const int test_height = 6049;
+        const auto prefix = stream.first(test_height - start - 1);
+        BOOST_REQUIRE_NE(headers[test_height - 1].nBits, headers[test_height].nBits);
+        for (uint32_t bits : {headers[test_height - 1].nBits, headers[test_height].nBits ^ 1U, 0U}) {
+            auto invalid = headers[test_height];
             invalid.nBits = bits;
             auto presync = download();
             BOOST_REQUIRE(presync.ProcessNextHeaders(prefix, true).success);

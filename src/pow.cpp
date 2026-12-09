@@ -17,13 +17,8 @@
 
 uint32_t CalculateCheckpointTarget(uint32_t anchor_bits, int64_t elapsed, int progress, const Consensus::Params& params)
 {
-    constexpr int window = Consensus::Params::ROLLING_LOOKBACK;
-    constexpr int interval = Consensus::Params::ROLLING_INTERVAL;
-    static_assert(window % interval == 0 && 2 * (window / interval) * 32 <= 2048);
-    assert(progress > 0 && progress <= window && progress % interval == 0);
-    const int divisor = std::gcd(progress, window);
-    const int numerator = progress / divisor;
-    const int denominator = window / divisor;
+    assert(progress > 0 && progress <= Consensus::Params::ROLLING_LOOKBACK);
+    const int window = Consensus::Params::RollingWindow(progress);
     const int64_t timespan = window * params.nPowTargetSpacing;
     const auto expected = static_cast<uint32_t>(timespan);
     const auto measured = static_cast<uint32_t>(std::clamp(elapsed, timespan / 4, 4 * timespan));
@@ -34,18 +29,29 @@ uint32_t CalculateCheckpointTarget(uint32_t anchor_bits, int64_t elapsed, int pr
     // anchor/4 before rounding, so 25 working bits preserve every encodable result.
     const int shift = std::max(0, static_cast<int>(anchor->bits()) - 25);
     const uint32_t units = (*anchor >> shift).GetLow64();
-    const auto multiply_power = [](base_uint<2048> value, uint32_t factor, int exponent) {
-        for (int i = 0; i < exponent; ++i) value *= factor;
-        return value;
-    };
-    const auto weight = multiply_power(1, expected, numerator);
-    const auto threshold = multiply_power(multiply_power(1, measured, numerator), units, denominator);
+    uint32_t best;
+    if (progress == window) {
+        // Full weight after the 72nd interval, including the epoch close.
+        best = uint64_t{units} * measured / expected;
+    } else {
+        // Each side has at most 72 + 72 factors smaller than 2^32.
+        static_assert(2 * Consensus::Params::ROLLING_MIN_WINDOW * 32 <= 4608);
+        const int divisor = std::gcd(progress, window);
+        const int numerator = progress / divisor;
+        const int denominator = window / divisor;
+        const auto multiply_power = [](base_uint<4608> value, uint32_t factor, int exponent) {
+            for (int i = 0; i < exponent; ++i) value *= factor;
+            return value;
+        };
+        const auto weight = multiply_power(1, expected, numerator);
+        const auto threshold = multiply_power(multiply_power(1, measured, numerator), units, denominator);
 
-    // Find floor(anchor * (measured / expected)^(numerator / denominator)).
-    uint32_t best = 0;
-    for (uint32_t bit = std::bit_floor(4 * units); bit != 0; bit >>= 1) {
-        const uint32_t candidate = best | bit;
-        if (multiply_power(weight, candidate, denominator) <= threshold) best = candidate;
+        // Find floor(anchor * (measured / expected)^(numerator / denominator)).
+        best = 0;
+        for (uint32_t bit = std::bit_floor(4 * units); bit != 0; bit >>= 1) {
+            const uint32_t candidate = best | bit;
+            if (multiply_power(weight, candidate, denominator) <= threshold) best = candidate;
+        }
     }
     const arith_uint256 result{std::max(best, uint32_t{1})};
     const arith_uint256 limit = UintToArith256(params.powLimit);
@@ -84,7 +90,8 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
     // Measure the time between the first and last blocks of the period.
     int nHeightFirst = pindexLast->nHeight - (interval-1);
     if (params.EcashRollingActive(pindexLast->nHeight + 1)) {
-        nHeightFirst = pindexLast->nHeight - Consensus::Params::ROLLING_LOOKBACK;
+        const int progress = Consensus::Params::RollingProgress(int64_t{pindexLast->nHeight} + 1);
+        nHeightFirst = pindexLast->nHeight - Consensus::Params::RollingWindow(progress);
     } else if (params.EcashHeight > 0 && pindexLast->nHeight + 1 > params.EcashHeight) {
         // Share the previous window's endpoint, without reaching before the fork.
         nHeightFirst = std::max(nHeightFirst - 1, params.EcashHeight);
@@ -100,7 +107,6 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
 {
     const int64_t height = int64_t{pindexLast->nHeight} + 1;
     if (params.EcashRollingActive(height)) {
-        if (height % Consensus::Params::ROLLING_INTERVAL != 0) return pindexLast->nBits;
         const int progress = Consensus::Params::RollingProgress(height);
         const auto* anchor = Assert(pindexLast->GetAncestor(height - progress));
         return CalculateCheckpointTarget(anchor->nBits, pindexLast->GetBlockTime() - nFirstBlockTime, progress, params);
@@ -159,7 +165,7 @@ bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t heig
 {
     if (params.EcashRollingActive(height)) {
         // A rolling checkpoint requires history. Two compact targets alone cannot verify it.
-        return height % Consensus::Params::ROLLING_INTERVAL != 0 && old_nbits == new_nbits;
+        return false;
     }
     if (params.fPowAllowMinDifficultyBlocks) return true;
     if (params.EcashHeight > 0 && height == params.EcashHeight) return new_nbits == params.EcashForkBits;

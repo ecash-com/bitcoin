@@ -9,6 +9,7 @@
 #include <script/verify_flags.h>
 #include <uint256.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <optional>
@@ -135,11 +136,14 @@ struct Params {
     int64_t DifficultyAdjustmentInterval() const { return nPowTargetTimespan / nPowTargetSpacing; }
     // Height of the first candidate evaluated by the rolling rule, when scheduled.
     std::optional<int> ecash_rolling_height{};
-    static constexpr int ROLLING_INTERVAL{72};
     static constexpr int ROLLING_LOOKBACK{2016};
+    static constexpr int ROLLING_MIN_WINDOW{72};
 
     // A boundary closes the preceding epoch before its target becomes the next anchor.
     static constexpr int RollingProgress(int64_t height) { return (height - 1) % ROLLING_LOOKBACK + 1; }
+
+    // After the first 72 intervals the window covers the elapsed part of this epoch.
+    static constexpr int RollingWindow(int progress) { return std::max(ROLLING_MIN_WINDOW, progress); }
 
     bool EcashRollingActive(int64_t height) const
     {
@@ -148,8 +152,13 @@ struct Params {
 
     int64_t DifficultyAdjustmentInterval(int64_t height) const
     {
-        if (EcashRollingActive(height)) return ROLLING_INTERVAL;
+        if (EcashRollingActive(height)) return 1;
         return EcashHeight > 0 && height >= EcashHeight ? 288 : DifficultyAdjustmentInterval();
+    }
+    // Keep period-edge timestamp rules on the pre-existing schedule.
+    int64_t TimewarpInterval(int64_t height) const
+    {
+        return EcashRollingActive(height) ? 72 : DifficultyAdjustmentInterval(height);
     }
     /** The best chain should have at least this much work */
     uint256 nMinimumChainWork;

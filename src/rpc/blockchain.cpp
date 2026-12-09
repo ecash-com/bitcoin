@@ -1415,6 +1415,7 @@ RPCMethod getblockchaininfo()
                 {RPCResult::Type::NUM_TIME, "mediantime", "the median block time expressed in " + UNIX_EPOCH_TIME},
                 {RPCResult::Type::NUM, "verificationprogress", "estimate of verification progress [0..1]"},
                 {RPCResult::Type::NUM, "ecx_rolling_height", /*optional=*/true, "First candidate height using the ECX rolling retarget, if scheduled"},
+                {RPCResult::Type::NUM, "ecx_rolling_interval", /*optional=*/true, "Blocks between ECX retargets from ecx_rolling_height"},
                 {RPCResult::Type::BOOL, "initialblockdownload", "(debug information) estimate of whether this node is in Initial Block Download mode"},
                 {RPCResult::Type::OBJ, "backgroundvalidation", /*optional=*/true, "state info regarding background validation process",
                 {
@@ -1464,7 +1465,10 @@ RPCMethod getblockchaininfo()
     obj.pushKV("time", tip.GetBlockTime());
     obj.pushKV("mediantime", tip.GetMedianTimePast());
     obj.pushKV("verificationprogress", chainman.GuessVerificationProgress(&tip));
-    if (const auto height = chainman.GetConsensus().ecash_rolling_height) obj.pushKV("ecx_rolling_height", *height);
+    if (const auto height = chainman.GetConsensus().ecash_rolling_height) {
+        obj.pushKV("ecx_rolling_height", *height);
+        obj.pushKV("ecx_rolling_interval", chainman.GetConsensus().DifficultyAdjustmentInterval(*height));
+    }
     obj.pushKV("initialblockdownload", chainman.IsInitialBlockDownload());
     auto historical_blocks{chainman.GetHistoricalBlockRange()};
     if (historical_blocks) {

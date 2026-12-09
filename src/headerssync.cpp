@@ -172,7 +172,8 @@ bool HeadersSyncState::ValidateAndStoreHeadersCommitments(std::span<const CBlock
 
     if (m_current_chain_work >= m_minimum_required_work) {
         m_redownloaded_headers.clear();
-        m_checkpoint_times.fill(0);
+        m_recent_times.fill(0);
+        m_epoch_parent_time = 0;
         m_epoch_anchor_bits = 0;
         m_redownload_buffer_last_height = m_chain_start.nHeight;
         m_redownload_buffer_first_prev_hash = m_chain_start.GetBlockHash();
@@ -186,24 +187,28 @@ bool HeadersSyncState::ValidateAndStoreHeadersCommitments(std::span<const CBlock
 
 bool HeadersSyncState::CheckAndRecordDifficulty(int64_t height, uint32_t previous_bits, const CBlockHeader& header)
 {
-    constexpr int interval = Consensus::Params::ROLLING_INTERVAL;
-    constexpr int window = Consensus::Params::ROLLING_LOOKBACK;
-    if (m_consensus_params.EcashRollingActive(height) && height % interval == 0) {
-        const auto time_at = [&](int64_t h) -> int64_t {
-            if (h <= m_chain_start.nHeight) return m_chain_start.GetAncestor(h)->GetBlockTime();
-            return m_checkpoint_times[(h / interval) % m_checkpoint_times.size()];
-        };
+    const auto recent_time = [&](int64_t h) -> uint32_t {
+        if (h <= m_chain_start.nHeight) return m_chain_start.GetAncestor(h)->nTime;
+        return m_recent_times[h % m_recent_times.size()];
+    };
+    if (m_consensus_params.EcashRollingActive(height)) {
         const int progress = Consensus::Params::RollingProgress(height);
         const auto anchor = height - progress;
         const auto anchor_bits = anchor <= m_chain_start.nHeight ? m_chain_start.GetAncestor(anchor)->nBits : m_epoch_anchor_bits;
-        const auto elapsed = time_at(height - 1) - time_at(height - 1 - window);
+        const auto first = height - 1 - Consensus::Params::RollingWindow(progress);
+        const auto first_time = first > m_chain_start.nHeight && progress > Consensus::Params::ROLLING_MIN_WINDOW
+            ? m_epoch_parent_time : recent_time(first);
+        const int64_t elapsed = int64_t{recent_time(height - 1)} - first_time;
         if (header.nBits == 0 || header.nBits != CalculateCheckpointTarget(anchor_bits, elapsed, progress, m_consensus_params)) return false;
     } else if (!PermittedDifficultyTransition(m_consensus_params, height, previous_bits, header.nBits)) {
         return false;
     }
     if (m_consensus_params.ecash_rolling_height) {
-        if (height % interval == interval - 1) m_checkpoint_times[(height / interval) % m_checkpoint_times.size()] = header.nTime;
-        if (height % window == 0) m_epoch_anchor_bits = header.nBits;
+        if (height % Consensus::Params::ROLLING_LOOKBACK == 0) {
+            m_epoch_parent_time = recent_time(height - 1);
+            m_epoch_anchor_bits = header.nBits;
+        }
+        m_recent_times[height % m_recent_times.size()] = header.nTime;
     }
     return true;
 }

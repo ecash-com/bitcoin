@@ -110,7 +110,7 @@ public:
     CMainParams(const MainNetOptions& opts) {
         m_chain_type = ChainType::MAIN;
         consensus.EcashHeight = 973728; // Retarget boundary, 2016 * 483
-        consensus.ecash_rolling_height = 987840; // First 72-block retarget, 2016 * 490.
+        consensus.ecash_rolling_height = 987840; // First per-block retarget, 2016 * 490.
         consensus.EcashForkBits = 0x1901a6e1; // Difficulty 2.6e9 at the fork block
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();

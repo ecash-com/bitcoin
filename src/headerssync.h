@@ -234,8 +234,9 @@ private:
     /** Store the last block in our block index that the peer's chain builds from */
     const CBlockIndex& m_chain_start;
 
-    // At each 72-block boundary, both endpoints of the past 2016 spacings must still be available.
-    std::array<uint32_t, Consensus::Params::ROLLING_LOOKBACK / Consensus::Params::ROLLING_INTERVAL + 1> m_checkpoint_times{};
+    // Early checkpoints use the recent 72 intervals; later ones start at the anchor's parent.
+    std::array<uint32_t, Consensus::Params::ROLLING_MIN_WINDOW + 1> m_recent_times{};
+    uint32_t m_epoch_parent_time{0};
     uint32_t m_epoch_anchor_bits{0};
 
     /** Minimum work that we're looking for on this chain. */

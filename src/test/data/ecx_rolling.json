@@ -1,81 +1,99 @@
 {
   "activation_height": 987840,
   "activation_height_scope": "ECX mainnet",
-  "expected_seconds": 1209600,
+  "epoch_blocks": 2016,
+  "minimum_window_blocks": 72,
+  "target_spacing_seconds": 600,
   "pow_limit_bits": "0x1d00ffff",
   "cases": [
-    {"name": "target_one_fast_limit", "anchor_bits": "0x01010000", "progress_blocks": 72, "elapsed_seconds": 302400, "expected_bits": "0x01010000"},
-    {"name": "target_one_just_fast", "anchor_bits": "0x01010000", "progress_blocks": 72, "elapsed_seconds": 1209599, "expected_bits": "0x01010000"},
-    {"name": "target_one_on_time", "anchor_bits": "0x01010000", "progress_blocks": 72, "elapsed_seconds": 1209600, "expected_bits": "0x01010000"},
-    {"name": "target_one_slow_limit", "anchor_bits": "0x01010000", "progress_blocks": 72, "elapsed_seconds": 4838400, "expected_bits": "0x01010000"},
-    {"name": "target_two_fast_limit", "anchor_bits": "0x01020000", "progress_blocks": 72, "elapsed_seconds": 302400, "expected_bits": "0x01010000"},
-    {"name": "target_three_fast_limit", "anchor_bits": "0x01030000", "progress_blocks": 72, "elapsed_seconds": 302400, "expected_bits": "0x01020000"},
-    {"name": "lower_clamp_negative", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": -1, "expected_bits": "0x19019273"},
-    {"name": "lower_clamp_zero", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 0, "expected_bits": "0x19019273"},
-    {"name": "fast_limit", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 302400, "expected_bits": "0x19019273"},
-    {"name": "moderately_fast", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 806400, "expected_bits": "0x1901a0cc"},
-    {"name": "compact_rounds_down", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 1209599, "expected_bits": "0x1901a6e0"},
-    {"name": "on_time", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 1209600, "expected_bits": "0x1901a6e1"},
-    {"name": "compact_rounds_to_previous", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 1209601, "expected_bits": "0x1901a6e1"},
-    {"name": "moderately_slow", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 1814400, "expected_bits": "0x1901ad0c"},
-    {"name": "slow_limit", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 4838400, "expected_bits": "0x1901bc57"},
-    {"name": "upper_clamp", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 1099511627776, "expected_bits": "0x1901bc57"},
-    {"name": "pow_limit", "anchor_bits": "0x1d00ffff", "progress_blocks": 72, "elapsed_seconds": 4838400, "expected_bits": "0x1d00ffff"},
-    {"name": "near_pow_limit", "anchor_bits": "0x1d00fffe", "progress_blocks": 72, "elapsed_seconds": 4838400, "expected_bits": "0x1d00ffff"},
-    {"name": "compact_exponent_change_up", "anchor_bits": "0x197ffffe", "progress_blocks": 72, "elapsed_seconds": 4838400, "expected_bits": "0x1a00867f"},
-    {"name": "compact_exponent_change_down", "anchor_bits": "0x1a008001", "progress_blocks": 72, "elapsed_seconds": 302400, "expected_bits": "0x1979d219"},
-    {"name": "one_midpoint_slow", "anchor_bits": "0x01010000", "progress_blocks": 1008, "elapsed_seconds": 4838400, "expected_bits": "0x01020000"},
-    {"name": "one_full_epoch_slow", "anchor_bits": "0x01010000", "progress_blocks": 2016, "elapsed_seconds": 4838400, "expected_bits": "0x01040000"},
-    {"name": "one_full_epoch_fast", "anchor_bits": "0x01010000", "progress_blocks": 2016, "elapsed_seconds": 302400, "expected_bits": "0x01010000"},
-    {"name": "two_full_epoch_fast", "anchor_bits": "0x01020000", "progress_blocks": 2016, "elapsed_seconds": 302400, "expected_bits": "0x01010000"},
-    {"name": "half_epoch_fourfold_rate", "anchor_bits": "0x1901a6e1", "progress_blocks": 1008, "elapsed_seconds": 302400, "expected_bits": "0x1900d370"},
-    {"name": "second_to_last_fast", "anchor_bits": "0x1a008001", "progress_blocks": 1944, "elapsed_seconds": 302400, "expected_bits": "0x1921a00f"},
-    {"name": "second_to_last_slow", "anchor_bits": "0x197ffffe", "progress_blocks": 1944, "elapsed_seconds": 4838400, "expected_bits": "0x1a01e744"},
+    {"name": "exact_compact_square_root_boundary", "anchor_bits": "0x19020000", "progress_blocks": 36, "elapsed_seconds": 97200, "expected_bits": "0x19030000"},
+    {"name": "first_block_slow_limit", "anchor_bits": "0x1901a6e1", "progress_blocks": 1, "elapsed_seconds": 172800, "expected_bits": "0x1901af19"},
+    {"name": "first_block_fast_limit", "anchor_bits": "0x1901a6e1", "progress_blocks": 1, "elapsed_seconds": 10800, "expected_bits": "0x19019ed0"},
+    {"name": "before_first_shared_checkpoint", "anchor_bits": "0x1901a6e1", "progress_blocks": 71, "elapsed_seconds": 64800, "expected_bits": "0x190276c1"},
+    {"name": "after_first_shared_checkpoint", "anchor_bits": "0x1901a6e1", "progress_blocks": 73, "elapsed_seconds": 65700, "expected_bits": "0x19027a51"},
+    {"name": "coprime_progress_slow_limit", "anchor_bits": "0x1901a6e1", "progress_blocks": 37, "elapsed_seconds": 864000, "expected_bits": "0x19035e33"},
+    {"name": "coprime_progress_fast_limit", "anchor_bits": "0x1901a6e1", "progress_blocks": 71, "elapsed_seconds": 1350, "expected_bits": "0x186bc665"},
+    {"name": "last_fraction_rounds_to_previous", "anchor_bits": "0x1901a6e1", "progress_blocks": 71, "elapsed_seconds": 43201, "expected_bits": "0x1901a6e3"},
+    {"name": "last_fraction_rounds_down", "anchor_bits": "0x1901a6e1", "progress_blocks": 71, "elapsed_seconds": 43199, "expected_bits": "0x1901a6de"},
+    {"name": "target_one_fast_limit", "anchor_bits": "0x01010000", "progress_blocks": 72, "elapsed_seconds": 10800, "expected_bits": "0x1010000"},
+    {"name": "target_one_just_fast", "anchor_bits": "0x01010000", "progress_blocks": 72, "elapsed_seconds": 43199, "expected_bits": "0x1010000"},
+    {"name": "target_one_on_time", "anchor_bits": "0x01010000", "progress_blocks": 72, "elapsed_seconds": 43200, "expected_bits": "0x1010000"},
+    {"name": "target_one_slow_limit", "anchor_bits": "0x01010000", "progress_blocks": 72, "elapsed_seconds": 172800, "expected_bits": "0x1040000"},
+    {"name": "target_two_fast_limit", "anchor_bits": "0x01020000", "progress_blocks": 72, "elapsed_seconds": 10800, "expected_bits": "0x1010000"},
+    {"name": "target_three_fast_limit", "anchor_bits": "0x01030000", "progress_blocks": 72, "elapsed_seconds": 10800, "expected_bits": "0x1010000"},
+    {"name": "lower_clamp_negative", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": -1, "expected_bits": "0x1869b840"},
+    {"name": "lower_clamp_zero", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 0, "expected_bits": "0x1869b840"},
+    {"name": "fast_limit", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 10800, "expected_bits": "0x1869b840"},
+    {"name": "moderately_fast", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 28800, "expected_bits": "0x190119eb"},
+    {"name": "compact_rounds_down", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 43199, "expected_bits": "0x1901a6de"},
+    {"name": "on_time", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 43200, "expected_bits": "0x1901a6e1"},
+    {"name": "compact_rounds_to_previous", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 43201, "expected_bits": "0x1901a6e3"},
+    {"name": "moderately_slow", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 64800, "expected_bits": "0x19027a51"},
+    {"name": "slow_limit", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 172800, "expected_bits": "0x19069b84"},
+    {"name": "upper_clamp", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 1099511627776, "expected_bits": "0x19069b84"},
+    {"name": "pow_limit", "anchor_bits": "0x1d00ffff", "progress_blocks": 72, "elapsed_seconds": 172800, "expected_bits": "0x1d00ffff"},
+    {"name": "near_pow_limit", "anchor_bits": "0x1d00fffe", "progress_blocks": 72, "elapsed_seconds": 172800, "expected_bits": "0x1d00ffff"},
+    {"name": "compact_exponent_change_up", "anchor_bits": "0x197ffffe", "progress_blocks": 72, "elapsed_seconds": 172800, "expected_bits": "0x1a01ffff"},
+    {"name": "compact_exponent_change_down", "anchor_bits": "0x1a008001", "progress_blocks": 72, "elapsed_seconds": 10800, "expected_bits": "0x19200040"},
+    {"name": "one_midpoint_slow", "anchor_bits": "0x01010000", "progress_blocks": 1008, "elapsed_seconds": 2419200, "expected_bits": "0x1040000"},
+    {"name": "one_full_epoch_slow", "anchor_bits": "0x01010000", "progress_blocks": 2016, "elapsed_seconds": 4838400, "expected_bits": "0x1040000"},
+    {"name": "one_full_epoch_fast", "anchor_bits": "0x01010000", "progress_blocks": 2016, "elapsed_seconds": 302400, "expected_bits": "0x1010000"},
+    {"name": "two_full_epoch_fast", "anchor_bits": "0x01020000", "progress_blocks": 2016, "elapsed_seconds": 302400, "expected_bits": "0x1010000"},
+    {"name": "half_epoch_fourfold_rate", "anchor_bits": "0x1901a6e1", "progress_blocks": 1008, "elapsed_seconds": 151200, "expected_bits": "0x1869b840"},
+    {"name": "second_to_last_fast", "anchor_bits": "0x1a008001", "progress_blocks": 1944, "elapsed_seconds": 291600, "expected_bits": "0x19200040"},
+    {"name": "second_to_last_slow", "anchor_bits": "0x197ffffe", "progress_blocks": 1944, "elapsed_seconds": 4665600, "expected_bits": "0x1a01ffff"},
     {"name": "full_epoch_exponent_down", "anchor_bits": "0x1a008001", "progress_blocks": 2016, "elapsed_seconds": 302400, "expected_bits": "0x19200040"},
     {"name": "full_epoch_pow_limit", "anchor_bits": "0x1c7fffff", "progress_blocks": 2016, "elapsed_seconds": 4838400, "expected_bits": "0x1d00ffff"},
-    {"name": "penultimate_coprime", "anchor_bits": "0x1b012345", "progress_blocks": 1944, "elapsed_seconds": 1209593, "expected_bits": "0x1b012344"}
+    {"name": "penultimate_coprime", "anchor_bits": "0x1b012345", "progress_blocks": 1944, "elapsed_seconds": 1166393, "expected_bits": "0x1b012344"},
+    {"name": "growing_window_at_35", "anchor_bits": "0x1901a6e1", "progress_blocks": 35, "elapsed_seconds": 86400, "expected_bits": "0x1902504f"},
+    {"name": "growing_window_at_36", "anchor_bits": "0x1901a6e1", "progress_blocks": 36, "elapsed_seconds": 86400, "expected_bits": "0x1902560a"},
+    {"name": "growing_window_at_72", "anchor_bits": "0x1901a6e1", "progress_blocks": 72, "elapsed_seconds": 86400, "expected_bits": "0x19034dc2"},
+    {"name": "growing_window_at_73", "anchor_bits": "0x1901a6e1", "progress_blocks": 73, "elapsed_seconds": 87600, "expected_bits": "0x19034dc2"},
+    {"name": "growing_window_at_288", "anchor_bits": "0x1901a6e1", "progress_blocks": 288, "elapsed_seconds": 345600, "expected_bits": "0x19034dc2"},
+    {"name": "growing_window_at_1008", "anchor_bits": "0x1901a6e1", "progress_blocks": 1008, "elapsed_seconds": 1209600, "expected_bits": "0x19034dc2"},
+    {"name": "growing_window_at_2016", "anchor_bits": "0x1901a6e1", "progress_blocks": 2016, "elapsed_seconds": 2419200, "expected_bits": "0x19034dc2"}
   ],
   "trajectories": [
     {
       "name": "sustained_fast",
       "anchor_bits": "0x1901a6e1",
       "elapsed_seconds": [
-        302400, 302400, 302400, 302400, 302400, 302400, 302400,
-        302400, 302400, 302400, 302400, 302400, 302400, 302400,
-        302400, 302400, 302400, 302400, 302400, 302400, 302400,
-        302400, 302400, 302400, 302400, 302400, 302400, 302400
+        10800, 21600, 32400, 43200, 54000, 64800, 75600,
+        86400, 97200, 108000, 118800, 129600, 140400, 151200,
+        162000, 172800, 183600, 194400, 205200, 216000, 226800,
+        237600, 248400, 259200, 270000, 280800, 291600, 302400
       ],
       "expected_bits": [
-        "0x19019273", "0x19017f02", "0x19016c82", "0x19015ae7", "0x19014a25", "0x19013a32", "0x19012b05",
-        "0x19011c93", "0x19010ed4", "0x190101bf", "0x1900f54c", "0x1900e972", "0x1900de2b", "0x1900d370",
-        "0x1900c939", "0x1900bf81", "0x1900b641", "0x1900ad73", "0x1900a512", "0x19009d19", "0x19009582",
-        "0x19008e49", "0x1900876a", "0x190080df", "0x187aa608", "0x1874b95a", "0x186f15f0", "0x1869b840"
+        "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840",
+        "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840",
+        "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840",
+        "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840", "0x1869b840"
       ]
     },
     {
       "name": "sustained_slow",
       "anchor_bits": "0x1901a6e1",
       "elapsed_seconds": [
-        4838400, 4838400, 4838400, 4838400, 4838400, 4838400, 4838400,
-        4838400, 4838400, 4838400, 4838400, 4838400, 4838400, 4838400,
-        4838400, 4838400, 4838400, 4838400, 4838400, 4838400, 4838400,
-        4838400, 4838400, 4838400, 4838400, 4838400, 4838400, 4838400
+        172800, 345600, 518400, 691200, 864000, 1036800, 1209600,
+        1382400, 1555200, 1728000, 1900800, 2073600, 2246400, 2419200,
+        2592000, 2764800, 2937600, 3110400, 3283200, 3456000, 3628800,
+        3801600, 3974400, 4147200, 4320000, 4492800, 4665600, 4838400
       ],
       "expected_bits": [
-        "0x1901bc57", "0x1901d2e5", "0x1901ea98", "0x1902037e", "0x19021da8", "0x19023927", "0x1902560a",
-        "0x19027465", "0x1902944a", "0x1902b5ce", "0x1902d905", "0x1902fe05", "0x190324e7", "0x19034dc2",
-        "0x190378af", "0x1903a5ca", "0x1903d530", "0x190406fd", "0x19043b51", "0x1904724e", "0x1904ac15",
-        "0x1904e8ca", "0x19052894", "0x19056b9c", "0x1905b20a", "0x1905fc0b", "0x190649ce", "0x19069b84"
+        "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84",
+        "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84",
+        "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84",
+        "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84", "0x19069b84"
       ]
     },
     {
       "name": "on_time",
       "anchor_bits": "0x1901a6e1",
       "elapsed_seconds": [
-        1209600, 1209600, 1209600, 1209600, 1209600, 1209600, 1209600,
-        1209600, 1209600, 1209600, 1209600, 1209600, 1209600, 1209600,
-        1209600, 1209600, 1209600, 1209600, 1209600, 1209600, 1209600,
-        1209600, 1209600, 1209600, 1209600, 1209600, 1209600, 1209600
+        43200, 86400, 129600, 172800, 216000, 259200, 302400,
+        345600, 388800, 432000, 475200, 518400, 561600, 604800,
+        648000, 691200, 734400, 777600, 820800, 864000, 907200,
+        950400, 993600, 1036800, 1080000, 1123200, 1166400, 1209600
       ],
       "expected_bits": [
         "0x1901a6e1", "0x1901a6e1", "0x1901a6e1", "0x1901a6e1", "0x1901a6e1", "0x1901a6e1", "0x1901a6e1",
@@ -88,26 +106,26 @@
       "name": "mixed_rolling_window",
       "anchor_bits": "0x1901a6e1",
       "elapsed_seconds": [
-        1209600, 1177200, 1144800, 1112400, 1080000, 1047600, 1015200,
-        982800, 950400, 918000, 1047600, 1177200, 1306800, 1436400,
-        1566000, 1695600, 1825200, 1825200, 1825200, 1825200, 1825200,
-        1825200, 1825200, 1825200, 1825200, 1825200, 1825200, 1825200
+        43200, 84085, 122657, 158914, 192857, 224485, 253800,
+        280800, 305485, 327857, 411557, 504514, 606728, 718200,
+        838928, 968914, 1108157, 1173342, 1238528, 1303714, 1368900,
+        1434085, 1499271, 1564457, 1629642, 1694828, 1760014, 1825200
       ],
       "expected_bits": [
-        "0x1901a6e1", "0x1901a60f", "0x1901a464", "0x1901a1d9", "0x19019e68", "0x19019a0c", "0x190194c1",
-        "0x19018e85", "0x19018756", "0x19017f34", "0x19018fa7", "0x1901a1fc", "0x1901b654", "0x1901ccd2",
-        "0x1901e59e", "0x190200e6", "0x19021edd", "0x190226e6", "0x19022f0e", "0x19023754", "0x19023fba",
-        "0x1902483f", "0x190250e5", "0x190259ac", "0x19026294", "0x19026b9d", "0x190274c9", "0x19027e18"
+        "0x1901a6e1", "0x19019b8c", "0x19019039", "0x190184e5", "0x19017991", "0x19016e3d", "0x190162ea",
+        "0x19015796", "0x19014c42", "0x190140ef", "0x19016e3e", "0x19019b8d", "0x1901c8dc", "0x1901f62b",
+        "0x1902237a", "0x190250c9", "0x19027e18", "0x19027e17", "0x19027e18", "0x19027e18", "0x19027e18",
+        "0x19027e17", "0x19027e18", "0x19027e18", "0x19027e17", "0x19027e18", "0x19027e18", "0x19027e18"
       ]
     },
     {
       "name": "late_slowdown",
       "anchor_bits": "0x1901a6e1",
       "elapsed_seconds": [
-        1209600, 1209600, 1209600, 1209600, 1209600, 1209600, 1209600,
-        1209600, 1209600, 1209600, 1209600, 1209600, 1209600, 1209600,
-        1209600, 1209600, 1209600, 1209600, 1209600, 1209600, 1209600,
-        1209600, 1209600, 1209600, 1209600, 1209600, 1209600, 1252800
+        43200, 86400, 129600, 172800, 216000, 259200, 302400,
+        345600, 388800, 432000, 475200, 518400, 561600, 604800,
+        648000, 691200, 734400, 777600, 820800, 864000, 907200,
+        950400, 993600, 1036800, 1080000, 1123200, 1166400, 1252800
       ],
       "expected_bits": [
         "0x1901a6e1", "0x1901a6e1", "0x1901a6e1", "0x1901a6e1", "0x1901a6e1", "0x1901a6e1", "0x1901a6e1",
