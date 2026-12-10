@@ -12,7 +12,75 @@
 
 #include <boost/test/unit_test.hpp>
 
+#include <utility>
+
 BOOST_FIXTURE_TEST_SUITE(pow_tests, BasicTestingSetup)
+
+BOOST_AUTO_TEST_CASE(asert_compact_targets)
+{
+    const auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
+    // Published aserti3-2d run06, rows 1, 2 and 8 (anchor height 1, parent time 0).
+    // https://download.bitcoincashnode.org/misc/data/asert/test_vectors/run06
+    BOOST_CHECK_EQUAL(CalculateASERTTarget(0x1802aee8, 1200, 1, params), 0x1802aee8U);
+    BOOST_CHECK_EQUAL(CalculateASERTTarget(0x1802aee8, 1310, 2, params), 0x1802ad91U);
+    BOOST_CHECK_EQUAL(CalculateASERTTarget(0x1802aee8, 7099, 8, params), 0x1802b39cU);
+
+    // On schedule, a half-life ahead, and a half-life behind.
+    BOOST_CHECK_EQUAL(CalculateASERTTarget(0x19020000, 173400, 288, params), 0x19020000U);
+    BOOST_CHECK_EQUAL(CalculateASERTTarget(0x19020000, 600, 288, params), 0x19010000U);
+    BOOST_CHECK_EQUAL(CalculateASERTTarget(0x19020000, 346200, 288, params), 0x19040000U);
+    BOOST_CHECK_EQUAL(CalculateASERTTarget(0x19020000, -4'000'000'000LL, 0, params), 0x01010000U);
+    BOOST_CHECK_EQUAL(CalculateASERTTarget(0x19020000, 4'000'000'000LL, 0, params), 0x1d00ffffU);
+    BOOST_CHECK_EQUAL(CalculateASERTTarget(0x1d80ffff, 600, 0, params), 0U);
+
+    // Fractional scaling must preserve high bits even near a 255-bit limit.
+    const auto wide = CreateChainParams(*m_node.args, ChainType::REGTEST)->GetConsensus();
+    BOOST_CHECK_EQUAL(CalculateASERTTarget(0x207fffff, 600, 0, wide), 0x207fffffU);
+    BOOST_CHECK_EQUAL(CalculateASERTTarget(0x207fffff, 600, 288, wide), 0x203fffffU);
+}
+
+BOOST_AUTO_TEST_CASE(asert_mainnet_activation)
+{
+    const auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
+    constexpr int activation{987840};
+    BOOST_CHECK(!params.EcashAsertActive(activation - 1));
+    BOOST_CHECK(params.EcashAsertActive(activation));
+    for (const auto network : {ChainType::TESTNET, ChainType::TESTNET4, ChainType::SIGNET, ChainType::REGTEST}) {
+        BOOST_CHECK(!CreateChainParams(*m_node.args, network)->GetConsensus().ecash_asert_height);
+    }
+
+    // Before activation the two-day ECX rule still damps a 2x timespan to 8/7.
+    CBlockIndex last;
+    last.nHeight = activation - 288 - 1;
+    last.nBits = 0x18070000;
+    last.nTime = 2 * 288 * 600;
+    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&last, 0, params), 0x18080000U);
+
+    // Equal candidate heights on different branches use each branch's own anchor.
+    for (const auto& [anchor_bits, doubled] : {std::pair{0x19020000U, 0x19040000U}, std::pair{0x19030000U, 0x19060000U}}) {
+        CBlockIndex anchor_parent, anchor, first;
+        anchor_parent.nHeight = activation - 2;
+        anchor_parent.nTime = 1'700'000'000;
+        anchor_parent.nBits = anchor_bits;
+        anchor.nHeight = activation - 1;
+        anchor.pprev = &anchor_parent;
+        anchor.nBits = GetNextWorkRequired(&anchor_parent, nullptr, params);
+        BOOST_REQUIRE_EQUAL(anchor.nBits, anchor_bits);
+
+        // The last legacy spacing is already 2 days late. The first ASERT block doubles
+        // the anchor target. One on-time block later the target stays doubled.
+        anchor.nTime = anchor_parent.nTime + 600 + 172800;
+        first.nHeight = activation;
+        first.pprev = &anchor;
+        first.nTime = anchor.nTime + 600;
+        CBlockHeader candidate;
+        first.nBits = GetNextWorkRequired(&anchor, &candidate, params);
+        BOOST_CHECK_EQUAL(first.nBits, doubled);
+        candidate.nTime = first.nTime + 172800;
+        BOOST_CHECK_EQUAL(GetNextWorkRequired(&anchor, &candidate, params), doubled);
+        BOOST_CHECK_EQUAL(GetNextWorkRequired(&first, &candidate, params), doubled);
+    }
+}
 
 /* Test calculation of next difficulty target with no constraints applying */
 BOOST_AUTO_TEST_CASE(get_next_work)

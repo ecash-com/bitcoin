@@ -13,7 +13,9 @@
 #include <test/util/time.h>
 #include <validation.h>
 
+#include <array>
 #include <cstddef>
+#include <deque>
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
@@ -92,9 +94,10 @@ struct HeadersGeneratorSetup : public RegTestingSetup {
                 /*minimum_required_work=*/CHAIN_WORK};
     }
 
-private:
     /** Search for a nonce to meet (regtest) proof of work */
     void FindProofOfWork(CBlockHeader& starting_header);
+
+private:
     /**
      * Generate headers in a chain that build off a given starting hash, using
      * the given nVersion, advancing time by 1 second from the starting
@@ -141,6 +144,77 @@ std::vector<CBlockHeader> HeadersGeneratorSetup::GenerateHeaders(
 // 3. Repeat the second set of headers in both phases to demonstrate behavior
 //    when the chain a peer provides has too little work.
 BOOST_FIXTURE_TEST_SUITE(headers_sync_chainwork_tests, HeadersGeneratorSetup)
+
+BOOST_AUTO_TEST_CASE(ecx_asert_headersync)
+{
+    constexpr int first{4}, last{8};
+    auto consensus = Params().GetConsensus();
+    consensus.ecash_asert_height = first;
+    consensus.fPowNoRetargeting = false;
+    consensus.fPowAllowMinDifficultyBlocks = false;
+    std::array<uint256, last + 1> hashes;
+    std::deque<CBlockIndex> index;
+    auto generate = [&](uint32_t anchor_parent_delay) {
+        std::array<CBlockHeader, last + 1> headers;
+        index.clear();
+        headers[0] = genesis;
+        for (int h = 0; h <= last; ++h) {
+            auto& header = headers[h];
+            if (h > 0) {
+                header.hashPrevBlock = hashes[h - 1];
+                header.nTime = genesis.nTime + h * 180 + (h == first - 2 ? anchor_parent_delay : 0);
+                header.nBits = GetNextWorkRequired(&index.back(), &header, consensus);
+                FindProofOfWork(header);
+            }
+            hashes[h] = header.GetHash();
+            auto& entry = index.emplace_back(header);
+            entry.nHeight = h;
+            entry.phashBlock = &hashes[h];
+            entry.pprev = h ? &index[h - 1] : nullptr;
+            entry.BuildSkip();
+            entry.nChainWork = GetBlockProof(header) + (h ? index[h - 1].nChainWork : arith_uint256{});
+        }
+        return headers;
+    };
+    auto alternative = generate(90);
+    const auto headers = generate(0);
+    BOOST_REQUIRE_NE(headers[first].nBits, headers[first - 1].nBits);
+    for (int start : {0, first - 2, first - 1, first, last - 2}) {
+        for (int end : {first, last}) {
+            if (end <= start) continue;
+            auto wrong = headers[end];
+            --wrong.nBits;
+            FindProofOfWork(wrong); // Valid PoW, incorrect required difficulty.
+            for (bool replay : {false, true}) {
+                for (const auto* final_header : std::array<const CBlockHeader*, 2>{&headers[end], &wrong}) {
+                    HeadersSyncState sync{0, consensus, {600, 0}, index[start], index[end].nChainWork};
+                    if (replay) {
+                        BOOST_REQUIRE(sync.ProcessNextHeaders(std::span{headers}.subspan(start + 1, end - start), true).success);
+                        BOOST_REQUIRE(sync.GetState() == State::REDOWNLOAD);
+                    }
+                    for (int h = start + 1; h < end; ++h) {
+                        BOOST_REQUIRE(sync.ProcessNextHeaders({&headers[h], 1}, true).success);
+                    }
+                    BOOST_CHECK_EQUAL(sync.ProcessNextHeaders({final_header, 1}, true).success, final_header == &headers[end]);
+                }
+            }
+        }
+    }
+
+    // Change the anchor parent's time between passes. A zero work threshold lets us
+    // check the new branch's difficulty independently of the sampled commitments.
+    auto replay_alternative = [&] {
+        HeadersSyncState sync{0, consensus, {600, 0}, index[0], arith_uint256{}};
+        BOOST_REQUIRE(sync.ProcessNextHeaders(std::span{headers}.subspan(1, first), true).success);
+        BOOST_REQUIRE(sync.GetState() == State::REDOWNLOAD);
+        return sync.ProcessNextHeaders(std::span{alternative}.subspan(1, first), true).success;
+    };
+    BOOST_REQUIRE_NE(alternative[first].nBits, headers[first].nBits);
+    BOOST_CHECK(replay_alternative());
+    alternative[first].nBits = headers[first].nBits;
+    FindProofOfWork(alternative[first]);
+    BOOST_CHECK(!replay_alternative());
+}
 
 BOOST_AUTO_TEST_CASE(sneaky_redownload)
 {
