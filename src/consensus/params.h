@@ -6,6 +6,7 @@
 #ifndef BITCOIN_CONSENSUS_PARAMS_H
 #define BITCOIN_CONSENSUS_PARAMS_H
 
+#include <consensus/consensus.h>
 #include <script/verify_flags.h>
 #include <uint256.h>
 
@@ -96,6 +97,18 @@ struct Params {
     /** First candidate block subject to per-block ASERT, if scheduled. */
     std::optional<int> ecash_asert_height;
     bool EcashAsertActive(int64_t height) const { return ecash_asert_height && height >= *ecash_asert_height; }
+    /**
+     * First block height whose coinbase outputs need ECASH_COINBASE_MATURITY
+     * blocks to mature, if scheduled. Coinbases from earlier blocks keep
+     * COINBASE_MATURITY, so no coin that was already spendable becomes
+     * unspendable again.
+     */
+    std::optional<int> ecash_coinbase_maturity_height;
+    /** Blocks a coinbase created at coinbase_height must wait before it can be spent. */
+    int CoinbaseMaturity(int coinbase_height) const
+    {
+        return ecash_coinbase_maturity_height && coinbase_height >= *ecash_coinbase_maturity_height ? ECASH_COINBASE_MATURITY : COINBASE_MATURITY;
+    }
     /**
      * Hashes of blocks that
      * - are known to be consensus valid, and
