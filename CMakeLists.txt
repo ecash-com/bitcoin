@@ -29,7 +29,7 @@ get_directory_property(precious_variables CACHE_VARIABLES)
 set(CLIENT_NAME "eCash")
 # eCash release version. Released as tag ecash-v<ECASH_VERSION>-core<Bitcoin Core version>
 set(ECASH_VERSION_MAJOR 1)
-set(ECASH_VERSION_MINOR 3)
+set(ECASH_VERSION_MINOR 4)
 set(ECASH_VERSION_BUILD 0)
 set(ECASH_VERSION_STRING "${ECASH_VERSION_MAJOR}.${ECASH_VERSION_MINOR}.${ECASH_VERSION_BUILD}")
 
